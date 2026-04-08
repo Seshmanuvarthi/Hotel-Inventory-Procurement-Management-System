@@ -2,7 +2,7 @@ const CustomerOrder = require('../models/CustomerOrder');
 const Recipe = require('../models/Recipe');
 const ExpectedConsumption = require('../models/ExpectedConsumption');
 const Item = require('../models/Item');
-const { toBaseUnit, areUnitsCompatible } = require('../utils/unitConverter');
+const { toBaseUnit, areUnitsCompatible, getBaseUnit } = require('../utils/unitConverter');
 
 // POST /orders - Create order entry
 const createOrders = async (req, res) => {
@@ -44,7 +44,10 @@ const createOrders = async (req, res) => {
       order.items.forEach(item => {
         allDishes.push({
           dishName: item.dishName,
-          quantitySold: item.quantity
+          quantitySold: item.quantity,
+          unit: item.unit,
+          pricePerMl: item.pricePerMl,
+          amount: item.amount
         });
       });
     });
@@ -105,7 +108,7 @@ const calculateExpectedConsumption = async (hotelId, sales, date) => {
 
     // Process each dish sold
     for (const sale of sales) {
-      const { dishName, quantitySold, pricePerMl, amount } = sale;
+      const { dishName, quantitySold, pricePerMl, amount, unit } = sale;
 
       // Find recipe for this dish
       const recipe = await Recipe.findOne({ dishName }).populate('ingredients.itemId');
@@ -144,7 +147,12 @@ const calculateExpectedConsumption = async (hotelId, sales, date) => {
         // Check if it's a bar item (no recipe, but item exists)
         const item = await Item.findOne({ name: dishName, category: 'Bar' });
         if (item && item.bottleSize) {
-          const expectedQuantityInBase = quantitySold * item.bottleSize; // bottles * ml per bottle
+          let expectedQuantityInBase;
+          if (unit === 'ml') {
+            expectedQuantityInBase = parseFloat(quantitySold);
+          } else {
+            expectedQuantityInBase = parseFloat(quantitySold) * item.bottleSize;
+          }
           const itemKey = item._id.toString();
 
           if (!expectedConsumptionMap.has(itemKey)) {

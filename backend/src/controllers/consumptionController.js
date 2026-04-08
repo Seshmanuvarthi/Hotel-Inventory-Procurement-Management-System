@@ -5,7 +5,7 @@ const User = require('../models/User');
 const SalesEntry = require('../models/SalesEntry');
 const Recipe = require('../models/Recipe');
 const Item = require('../models/Item');
-const { toBaseUnit } = require('../utils/unitConverter');
+const { toBaseUnit, getBaseUnit } = require('../utils/unitConverter');
 
 // POST /consumption - Create consumption entry
 const createConsumption = async (req, res) => {
@@ -57,8 +57,8 @@ const createConsumption = async (req, res) => {
 
       processedItems.push({
         itemId: item.itemId,
-        quantityConsumed: item.quantityConsumed,
-        unit: item.unit,
+        quantityConsumed: currentConsumptionInBase,
+        unit: getBaseUnit(item.unit),
         openingBalance: openingBalanceInBase, // Store in base units for consistency
         closingBalance: closingBalanceInBase   // Store in base units for consistency
       });

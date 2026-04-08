@@ -2,7 +2,7 @@ const ProcurementOrder = require('../models/ProcurementOrder');
 const CentralStoreStock = require('../models/CentralStoreStock');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
-
+const { toBaseUnit } = require('../utils/unitConverter');
 // Configure Cloudinary
 require('dotenv').config();
 
@@ -319,7 +319,8 @@ const uploadBill = async (req, res) => {
           });
         }
 
-        stock.quantityOnHand += item.receivedQuantity || item.quantity;
+        const quantityToAdd = item.receivedQuantity || item.quantity;
+        stock.quantityOnHand += toBaseUnit(quantityToAdd, item.unit);
 
         // Update previousMaxStock if new stock exceeds it
         if (stock.quantityOnHand > (stock.previousMaxStock || 0)) {

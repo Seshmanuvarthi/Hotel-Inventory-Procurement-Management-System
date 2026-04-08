@@ -37,13 +37,12 @@ const getIssuedVsConsumed = async (req, res) => {
       {
         $group: {
           _id: null,
-          totalIssued: { $sum: '$items.quantityIssued' },
-          unit: { $first: '$items.unit' }
+          totalIssued: { $sum: '$items.quantityIssued' }
         }
       }
     ]);
 
-    const issued = issuedResult.length > 0 ? toBaseUnit(issuedResult[0].totalIssued, issuedResult[0].unit) : 0;
+    const issued = issuedResult.length > 0 ? issuedResult[0].totalIssued : 0;
 
     // Get total consumed - convert to base units
     let consumptionMatch = {};
@@ -64,13 +63,12 @@ const getIssuedVsConsumed = async (req, res) => {
       {
         $group: {
           _id: null,
-          totalConsumed: { $sum: '$items.quantityConsumed' },
-          unit: { $first: '$items.unit' }
+          totalConsumed: { $sum: '$items.quantityConsumed' }
         }
       }
     ]);
 
-    const consumed = consumedResult.length > 0 ? toBaseUnit(consumedResult[0].totalConsumed, consumedResult[0].unit) : 0;
+    const consumed = consumedResult.length > 0 ? consumedResult[0].totalConsumed : 0;
 
     const leakage = issued - consumed;
 
@@ -362,43 +360,29 @@ const getExpectedVsActual = async (req, res) => {
       }
     ]);
 
-    // Get actual consumption - convert to base units
+    // Get actual consumption (already in base units)
     const actualResults = await HotelConsumption.aggregate([
       { $match: matchConditions },
       { $unwind: '$items' },
       {
         $group: {
           _id: '$items.itemId',
-          totalActual: { $sum: '$items.quantityConsumed' },
-          unit: { $first: '$items.unit' }
+          totalActual: { $sum: '$items.quantityConsumed' }
         }
       }
     ]);
 
-    // Convert actual consumption to base units
-    const actualResultsConverted = actualResults.map(result => ({
-      ...result,
-      totalActual: toBaseUnit(result.totalActual, result.unit)
-    }));
-
-    // Get issued stock - convert to base units
+    // Get issued stock (already in base units)
     const issuedResults = await StockIssue.aggregate([
       { $match: matchConditions },
       { $unwind: '$items' },
       {
         $group: {
           _id: '$items.itemId',
-          totalIssued: { $sum: '$items.quantityIssued' },
-          unit: { $first: '$items.unit' }
+          totalIssued: { $sum: '$items.quantityIssued' }
         }
       }
     ]);
-
-    // Convert issued stock to base units
-    const issuedResultsConverted = issuedResults.map(result => ({
-      ...result,
-      totalIssued: toBaseUnit(result.totalIssued, result.unit)
-    }));
 
     // Combine results
     const itemMap = new Map();
@@ -414,7 +398,7 @@ const getExpectedVsActual = async (req, res) => {
     });
 
     // Add actual consumption
-    actualResultsConverted.forEach(item => {
+    actualResults.forEach(item => {
       const key = item._id.toString();
       if (itemMap.has(key)) {
         itemMap.get(key).actualConsumed = item.totalActual;
@@ -429,7 +413,7 @@ const getExpectedVsActual = async (req, res) => {
     });
 
     // Add issued stock
-    issuedResultsConverted.forEach(item => {
+    issuedResults.forEach(item => {
       const key = item._id.toString();
       if (itemMap.has(key)) {
         itemMap.get(key).issued = item.totalIssued;

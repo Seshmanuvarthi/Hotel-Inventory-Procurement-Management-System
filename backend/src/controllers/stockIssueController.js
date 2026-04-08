@@ -3,7 +3,7 @@ const CentralStoreStock = require('../models/CentralStoreStock');
 const Hotel = require('../models/Hotel');
 const Item = require('../models/Item');
 const { decreaseStockOnIssue } = require('./storeStockController');
-
+const { toBaseUnit, getBaseUnit } = require('../utils/unitConverter');
 // Create stock issue
 const createStockIssue = async (req, res) => {
   try {
@@ -35,22 +35,25 @@ const createStockIssue = async (req, res) => {
         });
       }
 
-      if (stock.quantityOnHand < item.quantityIssued) {
+      const quantityInBase = toBaseUnit(item.quantityIssued, item.unit || stock.itemId.unit);
+      const baseUnit = getBaseUnit(item.unit || stock.itemId.unit);
+
+      if (stock.quantityOnHand < quantityInBase) {
         return res.status(400).json({
-          message: `Insufficient stock for ${stock.itemId.name}. Available: ${stock.quantityOnHand}, Requested: ${item.quantityIssued}`
+          message: `Insufficient stock for ${stock.itemId.name}. Available: ${stock.quantityOnHand}, Requested: ${quantityInBase} (base units)`
         });
       }
 
       // Decrease stock
-      stock.quantityOnHand -= item.quantityIssued;
+      stock.quantityOnHand -= quantityInBase;
       stock.lastUpdated = new Date();
       await stock.save();
 
       processedItems.push({
         itemId: item.itemId,
         itemName: stock.itemId.name,
-        quantityIssued: item.quantityIssued,
-        unit: stock.itemId.unit,
+        quantityIssued: quantityInBase,
+        unit: baseUnit,
         previousStockAfterIssue: stock.quantityOnHand
       });
     }

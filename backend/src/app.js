@@ -41,7 +41,6 @@ app.use(cors({
     if (!origin) return callback(null, true);
 
     const allowedOrigins = [
-      'https://hotel-inventory-procurement-management-sr7u.onrender.com',
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       'http://localhost:3001', // In case React runs on alternative port
